@@ -77,9 +77,9 @@ class AutoUpdater:
         self.parent = parent
 
         # ========== CONFIGURE THESE ==========
-        self.GITHUB_OWNER = "YOUR_GITHUB_USERNAME"  # e.g. "mhbtech"
-        self.GITHUB_REPO = "invento-private"  # your private repo name
-        self.GITHUB_TOKEN = "ghp_xxxxxxxxxxxxxxxxxxxxxxxx"  # Personal Access Token (repo scope)
+        self.GITHUB_OWNER = "mhbtechsolutions25"  # e.g. "mhbtech"
+        self.GITHUB_REPO = "Invento"  # your private repo name
+        self.GITHUB_TOKEN = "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"  # Personal Access Token (repo scope)
         self.VERSION_FILE = "version.txt"  # file in repo root that holds version
         self.SCRIPT_NAME = "Invento.py"  # the main file name in the repo
         self.LOCAL_VERSION = "1.0.0"  # current version of this build
@@ -89,23 +89,46 @@ class AutoUpdater:
 
     def _headers(self):
         return {
-            "Authorization": f"token {self.GITHUB_TOKEN}",
-            "Accept": "application/vnd.github.v3.raw"
+            "Authorization": f"Bearer {self.GITHUB_TOKEN}",
+            "Accept": "application/vnd.github.v3.raw",
+            "X-GitHub-Api-Version": "2022-11-28"
         }
 
     def get_remote_version(self) -> str | None:
-        """Fetch version.txt from private GitHub repo."""
+        """Fetch version.txt from private GitHub repo with better error handling."""
         try:
             import requests
-            url = f"{self.api_base}/{self.VERSION_FILE}"
-            r = requests.get(url, headers=self._headers(), timeout=10)
+
+            url = f"https://api.github.com/repos/{self.GITHUB_OWNER}/{self.GITHUB_REPO}/contents/{self.VERSION_FILE}"
+
+            headers = {
+                "Authorization": f"Bearer {self.GITHUB_TOKEN}",
+                "Accept": "application/vnd.github.v3.raw",
+                "X-GitHub-Api-Version": "2022-11-28"
+            }
+
+            r = requests.get(url, headers=headers, timeout=15)
+
+            print("=== UPDATER DEBUG ===")
+            print("URL     :", url)
+            print("Status  :", r.status_code)
+            print("Response:", r.text[:300] if r.text else "empty")
+            print("=====================")
+
             if r.status_code == 200:
                 return r.text.strip()
+
+            elif r.status_code == 401:
+                print("Updater: Authentication failed – check your token")
+            elif r.status_code == 404:
+                print("Updater: File or repo not found – check owner/repo/version.txt")
             else:
-                print(f"Updater: version check failed ({r.status_code})")
-                return None
+                print(f"Updater: Unexpected status {r.status_code}")
+
+            return None
+
         except Exception as e:
-            print("Updater: error getting remote version →", e)
+            print("Updater exception →", e)
             return None
 
     def is_newer(self, remote: str, local: str) -> bool:
